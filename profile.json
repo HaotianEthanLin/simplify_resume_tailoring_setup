@@ -1,0 +1,89 @@
+{
+  "personal": {
+    "fullName": "Haotian Lin",
+    "professionalTitle": "Software Engineer",
+    "email": "linhaotian0423@gmail.com",
+    "phone": "+1 (585) 351-3000",
+    "location": "Santa Clara, CA",
+    "website": "https://haotian-lin-portfolio.vercel.app/",
+    "summary": "I’m a backend-leaning full-stack software engineer with experience building production systems across e-commerce, SaaS, and applied AI. I’ve independently owned payment processing, inventory management, API integrations, and deployment workflows, with particular attention to reliability, scalability, and data consistency. At Datatrixs, I developed an end-to-end RAG-powered chart-generation feature, combining vector retrieval, prompt engineering, and structured validation to reduce malformed outputs by over 70%.\n\nI bring strong data structures and algorithms fundamentals, sharpened through competitive programming in Google Kick Start and LeetCode contests. I’m also consistently exploring emerging AI technologies, including LangGraph, MCP, agent-to-agent communication, and LLM deployment. Beyond building AI-powered products, I actively incorporate AI into my daily development workflow for prototyping, debugging, testing, and code review while independently validating correctness.\n\nI’m passionate about combining solid engineering fundamentals, continuous learning, and end-to-end ownership to deliver dependable software and meaningful product improvements.",
+    "linkedIn": "https://www.linkedin.com/in/haotianlin/",
+    "github": "https://github.com/HaotianEthanLin",
+    "languages": "English(fluent), Mandarin(native)",
+    "addressLine1": "2317 Villa Pl",
+    "city": "Santa Clara",
+    "state": "California",
+    "postalCode": "95054",
+    "country": "United States"
+  },
+  "education": [
+    {
+      "institution": "Santa Clara University",
+      "location": "Santa Clara, CA",
+      "degree": "Master of Science",
+      "fieldOfStudy": "Computer Science",
+      "startDate": "2023-09",
+      "endDate": "2025-03",
+      "gpa": "3.7/4.0"
+    },
+    {
+      "institution": "University of Rochester",
+      "location": "Rochester, NY",
+      "degree": "Bachelor of Art",
+      "fieldOfStudy": "Computer Science",
+      "startDate": "2018-08",
+      "endDate": "2023-08"
+    }
+  ],
+  "workExperience": [],
+  "projects": [],
+  "sectionOrder": [
+    "personal",
+    "education",
+    "workExperience",
+    "skills",
+    "projects"
+  ],
+  "skills": [
+    "Java",
+    "Python",
+    "C++",
+    "C",
+    "JavaScript",
+    "Solidity",
+    "PHP",
+    "SQL",
+    "React",
+    "Express.js",
+    "LangChain",
+    "LangGraph",
+    "Next.js",
+    "Git",
+    "GitHub",
+    "AWS EC2",
+    "MongoDB",
+    "MySQL",
+    "CI/CD",
+    "Kubernetes",
+    "Docker",
+    "PostgreSQL",
+    "MCP",
+    "vLLM",
+    "Pydantic",
+    "RAG"
+  ],
+  "resumeSettings": {
+    "header": {
+      "fullAddress": false,
+      "cityState": true,
+      "linkedIn": true,
+      "github": true,
+      "website": true,
+      "phone": true
+    },
+    "education": {
+      "gpa": false,
+      "coursework": false
+    }
+  }
+}

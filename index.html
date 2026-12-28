@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Resume profile · Folio</title>
+  <link rel="icon" href="folio.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap bar">
+      <div class="brand"><img src="folio.svg" alt="" width="35" height="36">Folio</div>
+      <div class="actions">
+        <span id="status" role="status"></span>
+        <button id="folder"><span data-icon="folder"></span><span class="button-copy">Open folder</span></button>
+        <button id="preview" class="primary" aria-haspopup="dialog"><span data-icon="eye"></span>Preview</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div id="warning" role="alert" hidden></div>
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">Resume profile</h1>
+      <p>Keep your details in one place for tailored resumes.</p>
+      <button id="templates" aria-haspopup="dialog"><span data-icon="template"></span>LaTeX templates<span data-icon="chevron"></span></button>
+    </section>
+    <div class="tab-bar">
+      <nav id="tabs" role="tablist" aria-label="Profile sections"></nav>
+    </div>
+    <div id="content" role="tabpanel" tabindex="0"></div>
+    <footer><span data-icon="lock"></span><span id="storage-info">Changes are saved locally to profile.json in your Folio folder.</span></footer>
+    <noscript>Enable JavaScript to use Folio.</noscript>
+  </main>
+  <dialog id="picker" aria-labelledby="picker-title">
+    <div class="row">
+      <h2 id="picker-title">Tag skills</h2>
+      <button class="icon-only" aria-label="Close skill picker" id="close-picker"><span data-icon="close"></span></button>
+    </div>
+    <p id="point-text"></p>
+    <div class="skill-input">
+      <input id="skill-search" type="text" placeholder="Find or add a skill" aria-label="Find or add a skill" autocomplete="off" autofocus>
+      <button id="create-skill"><span data-icon="plus"></span>Add</button>
+    </div>
+    <div id="matches"></div>
+    <div class="row"><span id="tag-count" role="status"></span><button class="primary" id="done-picker">Done</button></div>
+  </dialog>
+  <dialog id="library" aria-labelledby="library-title">
+    <div class="row">
+      <h2 id="library-title">LaTeX templates</h2>
+      <button class="icon-only" aria-label="Close templates" id="close-library"><span data-icon="close"></span></button>
+    </div>
+    <p id="template-info">Add .tex files for your agent to use. You can edit or remove them in the templates folder.</p>
+    <div id="files"></div>
+    <p id="file-error" role="alert" hidden></p>
+    <button id="attach"><span data-icon="plus"></span>Add .tex files</button>
+    <input type="file" id="sources" accept=".tex" multiple hidden>
+  </dialog>
+  <dialog id="review" aria-labelledby="review-title">
+    <div class="row">
+      <h2 id="review-title">Profile preview</h2>
+      <button class="icon-only" aria-label="Close preview" id="close-review"><span data-icon="close"></span></button>
+    </div>
+    <div id="details"></div>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="question">
+    <h2 id="question"></h2>
+    <p id="message"></p>
+    <form method="dialog" class="actions">
+      <button value="cancel" autofocus>Cancel</button>
+      <button value="ok" id="accept" class="danger">Remove</button>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+</body>
+</html>
