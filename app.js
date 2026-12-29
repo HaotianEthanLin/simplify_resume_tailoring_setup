@@ -2,6 +2,12 @@
 
 const $ = id => document.getElementById(id);
 const icons = {
+  history: "M3 11a9 9 0 1 1 2.5 7M3 5v6h6m3-4v5l3 2",
+  refresh: "M20 10A8 8 0 0 0 6 6L3 9m0-6v6h6M4 14a8 8 0 0 0 14 4l3-3m0 6v-6h-6",
+  external: "M14 3h7v7m0-7L10 14m0-9H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5",
+  pause: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9.5 8v8m5-8v8",
+  document: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h6",
+  upload: "M4 15v5h16v-5M12 16V3m-5 5 5-5 5 5",
   settings: "M3 7h4m5 0h9M3 17h9m5 0h4M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z",
   up: "m6 15 6-6 6 6",
   down: "m6 9 6 6 6-6",
@@ -109,6 +115,7 @@ const sections = [
   ] },
   { key: "skills", title: "Skills", symbol: "skills" },
   { key: "settings", title: "Resume settings", symbol: "settings" },
+  { key: "history", title: "Application history", symbol: "history" },
 ];
 
 let standalone = location.protocol === "file:";
@@ -544,6 +551,270 @@ function makeCard(title, fields, record, group, onChange, onRemove) {
   return card;
 }
 
+// Application-only answers stay outside the personal fields used by Preview and LaTeX.
+function workAuthorizationCard() {
+  const card = element("section", "card answer-card");
+  const heading = element("h2", "", "Work authorization");
+  heading.id = "authorization-title";
+  card.setAttribute("aria-labelledby", heading.id);
+  const grid = element("div", "grid");
+  card.append(heading, element("p", "skill-help",
+    "For U.S. application forms only. Leave a question unanswered if you’re unsure."), grid);
+  for (const [key, question] of [
+    ["authorizedInUS", "Are you legally authorized to work in the U.S.?"],
+    ["requiresSponsorshipNowOrInFuture", "Do you need work visa sponsorship now or in the future?"],
+  ]) {
+    const field = element("label", "field");
+    const control = element("span", "control");
+    const select = element("select");
+    select.name = "workAuthorization-" + key;
+    select.autocomplete = "off";
+    select.add(new Option("Unanswered", ""));
+    select.add(new Option("Yes", "true"));
+    select.add(new Option("No", "false"));
+    select.value = String(profile.workAuthorization?.[key] ?? "");
+    select.onchange = () => {
+      const answers = profile.workAuthorization ||= {};
+      if (select.value === "") delete answers[key];
+      else answers[key] = select.value === "true";
+      if (!Object.keys(answers).length) delete profile.workAuthorization;
+      save();
+    };
+    control.append(select, icon("down"));
+    field.append(element("span", "field-label", question), control);
+    grid.append(field);
+  }
+  return card;
+}
+
+const eeoFields = [
+  ["race", "Race", [
+    "American Indian or Alaska Native", "Asian", "Black or African American",
+    "Middle Eastern or North African", "Native Hawaiian or Other Pacific Islander",
+    "White", "Two or more races", "Another race",
+  ]],
+  ["ethnicity", "Hispanic or Latino ethnicity", ["Hispanic or Latino", "Not Hispanic or Latino"]],
+  ["sex", "Sex", ["Female", "Male", "Intersex", "Another designation"]],
+  ["genderIdentity", "Gender identity", ["Woman", "Man", "Nonbinary", "Another gender identity"]],
+  ["disabilityStatus", "Disability status", [
+    "I have or have had a disability", "I have never had a disability",
+  ]],
+  ["veteranStatus", "Veteran status", [
+    "Not a veteran", "Protected veteran", "Veteran without protected status",
+    "Veteran, unsure of protected status",
+  ]],
+];
+
+function eeoCard() {
+  const decline = "Prefer not to disclose";
+  const card = element("section", "card eeo-card answer-card");
+  const row = element("div", "row");
+  const heading = element("h2", "", "EEO information");
+  heading.id = "eeo-title";
+  card.setAttribute("aria-labelledby", heading.id);
+  const declineAll = element("button", "", "Decline all");
+  declineAll.title = "Set every EEO answer to “Prefer not to disclose”";
+  row.append(heading, declineAll);
+  const grid = element("div", "grid");
+  const inputs = new Map();
+  const help = element("p", "skill-help",
+    "Optional answers for equal employment opportunity forms. They stay off your resume but are visible to anyone you share profile.json with.");
+  card.append(row, help, grid);
+
+  function updateButton() {
+    declineAll.disabled = [...inputs.values()].every(select => select.value === decline);
+  }
+  function storeAnswers() {
+    const answers = {};
+    for (const [key, select] of inputs) {
+      if (select.value) answers[key] = select.value;
+    }
+    if (Object.keys(answers).length) profile.eeo = answers;
+    else delete profile.eeo;
+    updateButton();
+    save();
+  }
+  for (const [key, label, choices] of eeoFields) {
+    const field = element("label", "field");
+    const control = element("span", "control");
+    const select = element("select");
+    select.name = "eeo-" + key;
+    select.autocomplete = "off";
+    select.add(new Option("Unanswered", ""));
+    for (const choice of [...choices, decline]) select.add(new Option(choice, choice));
+    select.value = profile.eeo?.[key] ?? "";
+    select.onchange = storeAnswers;
+    inputs.set(key, select);
+    control.append(select, icon("down"));
+    field.append(element("span", "field-label", label), control);
+    grid.append(field);
+  }
+  declineAll.onclick = () => {
+    const replacing = [...inputs.values()].some(select => select.value && select.value !== decline);
+    if (replacing && !window.confirm("Replace your existing EEO answers with “Prefer not to disclose”?")) return;
+    for (const select of inputs.values()) select.value = decline;
+    storeAnswers();
+  };
+  updateButton();
+  return card;
+}
+
+let stopHistoryUpdates = () => {};
+
+function historyPanel() {
+  const card = element("section", "card history-card");
+  const heading = element("div", "row");
+  const refresh = button("Refresh", "refresh", () => load(true));
+  refresh.title = "Check the local history file for updates";
+  heading.append(element("h2", "", "Application history"), refresh);
+  const tabs = element("div", "history-tabs");
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Application status");
+  const results = element("div", "history-results");
+  results.id = "history-results";
+  results.setAttribute("role", "tabpanel");
+  const notice = element("p", "history-notice");
+  notice.setAttribute("role", "status");
+  const checked = element("span", "history-time");
+  const tools = element("div", "row history-tools");
+  tools.append(tabs, checked);
+  card.append(heading, tools, notice, results);
+  let mode = "submitted";
+  let records = null;
+  const format = new Intl.DateTimeFormat(undefined, {
+    month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  });
+
+  function render() {
+    for (const tab of tabs.children) {
+      const active = tab.dataset.status === mode;
+      tab.tabIndex = active ? 0 : -1;
+      tab.setAttribute("aria-selected", active);
+      if (active) results.setAttribute("aria-labelledby", tab.id);
+      tab.lastChild.textContent = records ? records.filter(r => r.status === tab.dataset.status).length : "–";
+    }
+    results.replaceChildren();
+    if (!records) return;
+    const items = records.filter(r => r.status === mode);
+    const paused = mode === "paused";
+    if (!items.length) {
+      const empty = element("div", "history-empty");
+      empty.append(icon(paused ? "pause" : "history"),
+        element("h3", "", paused ? "No paused applications" : "No submitted applications yet"),
+        element("p", "", paused
+          ? "Your agent can save promising roles here when it needs information or your approval."
+          : "Applications appear here once your agent confirms submission and updates the local file."));
+      results.append(empty);
+      return;
+    }
+    const table = element("table", "applications");
+    table.setAttribute("aria-label", paused ? "Paused applications" : "Submitted applications");
+    const header = table.createTHead().insertRow();
+    const labels = paused ? ["Role", "Why it’s paused", "Paused", "Link"] : ["Role", "Submitted", "Link"];
+    for (const label of labels) {
+      const th = element("th", "", label);
+      th.scope = "col";
+      header.append(th);
+    }
+    const body = table.createTBody();
+    for (const item of items) {
+      const row = body.insertRow();
+      const role = row.insertCell();
+      role.append(element("strong", "", item.title));
+      if (item.company) role.append(element("span", "company", item.company));
+      if (paused) {
+        const reason = row.insertCell();
+        reason.className = "pause-reason";
+        reason.append(element("strong", "", item.reason));
+        if (item.nextStep) reason.append(element("p", "", item.nextStep));
+        if (item.fit) reason.append(element("p", "fit", item.fit));
+      }
+      const stamp = paused ? item.pausedAt : item.submittedAt;
+      const time = element("time", "", format.format(new Date(stamp)));
+      time.dateTime = stamp;
+      time.title = stamp;
+      row.insertCell().append(time);
+      const link = element("a", "", "Open");
+      link.href = item.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.title = item.url;
+      link.setAttribute("aria-label", "Open application for " + item.title);
+      link.append(icon("external"));
+      row.insertCell().append(link);
+    }
+    results.append(table);
+  }
+
+  for (const key of ["submitted", "paused"]) {
+    const tab = element("button", "", key === "submitted" ? "Submitted" : "Paused");
+    tab.dataset.status = key;
+    tab.id = "history-" + key;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", results.id);
+    tab.append(element("span", "history-count"));
+    tab.onclick = () => { mode = key; render(); };
+    tabs.append(tab);
+  }
+  tabs.onkeydown = event => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const first = event.key === "Home" || (event.key !== "End" && mode === "paused");
+    const target = first ? tabs.firstChild : tabs.lastChild;
+    target.click();
+    target.focus();
+  };
+  render();
+  if (standalone) {
+    refresh.hidden = true;
+    notice.textContent = "Use the Start Folio launcher to read application history from this folder.";
+    return card;
+  }
+
+  const controller = new AbortController();
+  let loading = false;
+  async function load(manual = false) {
+    if (loading || document.hidden && !manual) return;
+    loading = true;
+    refresh.disabled = true;
+    if (!records) notice.textContent = "Reading application history…";
+    try {
+      const response = await fetch("/api/application-history", {signal: controller.signal, cache: "no-store"});
+      if (!response.ok) throw new Error();
+      const next = await response.json();
+      if (!Array.isArray(next)) throw new Error();
+      if (JSON.stringify(next) !== JSON.stringify(records)) {
+        records = next;
+        render();
+      }
+      notice.textContent = "";
+      checked.textContent = "Checked " + new Date().toLocaleTimeString();
+      if (manual) notify("Local history refreshed");
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        notice.textContent = "Couldn’t read application-history.json. Check the file and refresh." +
+          (records ? " Showing the last successful update." : "");
+      }
+    } finally {
+      loading = false;
+      refresh.disabled = false;
+    }
+  }
+  const poll = () => load();
+  const timer = setInterval(poll, 15000);
+  window.addEventListener("focus", poll);
+  document.addEventListener("visibilitychange", poll);
+  stopHistoryUpdates = () => {
+    controller.abort();
+    clearInterval(timer);
+    window.removeEventListener("focus", poll);
+    document.removeEventListener("visibilitychange", poll);
+    stopHistoryUpdates = () => {};
+  };
+  poll();
+  return card;
+}
+
 function selectTab(index, focusTab = false) {
   active = index;
   const section = sections[index];
@@ -553,6 +824,11 @@ function selectTab(index, focusTab = false) {
     if (i === index && focusTab) tab.focus({preventScroll: true});
   }
   const panel = $("content");
+  stopHistoryUpdates();
+  $("storage-info").textContent = section.key === "history"
+    ? "Application history is stored separately in application-history.json."
+    : standalone ? "Use Save copy to download this draft as profile.json."
+    : "Changes are saved locally to profile.json in your Folio folder.";
   panel.setAttribute("aria-labelledby", "tab-" + section.key);
   panel.replaceChildren();
   if (section.key === "personal") {
@@ -561,7 +837,12 @@ function selectTab(index, focusTab = false) {
       "Optional details for applications. Choose what appears on your resume in Resume settings."));
     panel.append(makeCard("Basic information", personal, profile.personal, "personal", save),
       addressCard,
-      makeCard("Links and languages", links, profile.personal, "personal", save));
+      makeCard("Links and languages", links, profile.personal, "personal", save),
+      workAuthorizationCard(),
+      eeoCard());
+  } else if (section.key === "history") {
+    panel.append(historyPanel());
+    return;
   } else if (section.key === "settings") {
     panel.append(settingsPanel());
   } else if (section.key === "skills") {
@@ -607,7 +888,7 @@ function selectTab(index, focusTab = false) {
     $("tabs").scrollIntoView({block: "start"});
   }
   if (index > 0) actions.append(button("Back", "back", () => go(index - 1)));
-  if (index + 1 < sections.length) {
+  if (section.key !== "settings") {
     actions.append(button("Next · " + sections[index + 1].title, "arrow", () => go(index + 1), "primary", true));
   } else actions.append(button("Preview profile", "eye", preview, "primary"));
   panel.append(actions);
@@ -668,50 +949,88 @@ function preview() {
   $("review").showModal();
 }
 
-async function listFiles() {
-  const response = await fetch("/api/templates");
-  if (!response.ok) throw new Error("Couldn’t read the templates folder.");
-  const files = await response.json();
-  $("files").replaceChildren();
-  for (const name of files) {
-    const row = element("div", "file");
-    row.append(icon("template"), name);
-    $("files").append(row);
+let defaultResume = null;
+function showResume(info) {
+  defaultResume = info;
+  $("pdf-info").hidden = !info;
+  $("upload-label").textContent = info ? "Update PDF" : "Upload PDF";
+  $("pdf-help").textContent = info
+    ? "Choosing another PDF replaces this copy. Your profile stays unchanged. Maximum size 10 MB."
+    : "Choose a PDF up to 10 MB. Folio saves a copy in your project folder.";
+  if (info) {
+    const date = new Date(info.updated).toLocaleDateString(undefined, {month:"short", day:"numeric", year:"numeric"});
+    $("pdf-details").textContent = Math.ceil(info.size / 1024) + " KB · Saved " + date;
   }
 }
 
-function fileError(message) {
-  $("file-error").hidden = !message;
-  $("file-error").textContent = message;
+function showTemplates(names) {
+  const select = $("template");
+  const selected = profile.resumeSettings.template;
+  select.replaceChildren();
+  if (!names.includes(selected)) select.add(new Option("Unavailable", selected));
+  for (const name of names) select.add(new Option(name.slice(0, -4), name));
+  select.value = selected;
+  select.disabled = !names.length;
+  select.title = names.includes(selected) ? selected : "Choose an available .tex file from templates/";
 }
 
-$("templates").onclick = async () => {
-  fileError("");
-  $("library").showModal();
-  if (!standalone) {
-    try { await listFiles(); } catch (error) { fileError(error.message); }
+async function refreshResources() {
+  $("upload-pdf").disabled = true;
+  $("file-error").hidden = true;
+  if (standalone) {
+    showTemplates(["Charter.tex"]);
+    $("pdf-help").textContent = "Open Folio with your operating system’s launcher to view or update the default PDF.";
+    return;
   }
+  try {
+    const response = await fetch("/api/resources");
+    if (!response.ok) throw new Error();
+    const {templates, resume} = await response.json();
+    showTemplates(templates);
+    showResume(resume);
+    $("upload-pdf").disabled = false;
+  } catch {
+    $("file-error").hidden = false;
+    $("file-error").textContent = "Couldn’t read your resume files. Restart the Folio launcher and reload.";
+    $("template").disabled = true;
+  }
+}
+
+$("template").onchange = event => {
+  profile.resumeSettings.template = event.target.value;
+  event.target.title = event.target.value;
+  save();
 };
-$("close-library").onclick = () => $("library").close();
-$("attach").onclick = () => $("sources").click();
-$("sources").onchange = async event => {
-  const files = [...event.target.files];
+$("resume").onclick = () => {
+  $("default-dialog").showModal();
+  refreshResources();
+};
+$("close-default").onclick = () => $("default-dialog").close();
+$("upload-pdf").onclick = () => $("resume-file").click();
+$("resume-file").onchange = async event => {
+  const file = event.target.files[0];
   event.target.value = "";
-  fileError("");
-  $("attach").disabled = true;
-  const errors = [];
-  for (const file of files) {
-    try {
-      if (file.size > 1024 * 1024) throw new Error("Choose a file under 1 MB.");
-      const source = new TextDecoder("utf-8", {fatal: true}).decode(await file.arrayBuffer());
-      const response = await post("templates", {name: file.name, source});
-      if (response.status === 409) throw new Error("That file already exists.");
-      if (!response.ok) throw new Error("Use a nonempty .tex file with a simple filename.");
-    } catch (error) { errors.push(file.name + " — " + error.message); }
+  if (!file) return;
+  $("file-error").hidden = true;
+  $("upload-pdf").disabled = true;
+  try {
+    if (!/\.pdf$/i.test(file.name) || !file.size) throw new Error("Choose a nonempty PDF file.");
+    if (file.size > 10 * 1024 * 1024) throw new Error("Choose a PDF up to 10 MB.");
+    const response = await fetch("/api/resume", {
+      method: "POST", body: file,
+      headers: {"Content-Type": "application/pdf", "If-Match": defaultResume?.etag || '"missing"'},
+    });
+    if (response.status === 409) throw new Error("Another window changed the default. Reopen this dialog to review it.");
+    if (response.status === 400) throw new Error("This file does not look like a complete PDF. Choose another file.");
+    if (!response.ok) throw new Error("Couldn’t save the PDF. Check the folder permissions and try again.");
+    showResume(await response.json());
+    $("pdf-help").textContent = "Saved locally. You can view the PDF above or replace it with another PDF up to 10 MB.";
+  } catch (error) {
+    $("file-error").hidden = false;
+    $("file-error").textContent = error.message;
+  } finally {
+    $("upload-pdf").disabled = false;
   }
-  try { await listFiles(); } catch (error) { errors.push(error.message); }
-  fileError(errors.join(" "));
-  $("attach").disabled = false;
 };
 
 const preferenceLabels = {
@@ -842,7 +1161,7 @@ function setupTabs() {
     if (title.includes(" ")) {
       const [first, second] = title.split(" ");
       const label = element("span");
-      if (key === "settings") label.append(element("span", "long", "Resume "), element("span", "settings-name", "settings"));
+      if (key === "settings" || key === "history") label.append(element("span", "long", first + " "), element("span", "short-name", second));
       else label.append(first, element("span", "long", " " + second));
       tab.replaceChildren(icon(symbol), label);
     }
@@ -879,7 +1198,7 @@ async function start() {
       } else {
         if (!response.ok || !response.headers.get("ETag")) throw new Error();
         profile = await response.json();
-        if (!profile.resumeSettings) throw new Error("Restart Folio");
+        if (!profile.resumeSettings?.template) throw new Error("Restart Folio");
         etag = response.headers.get("ETag");
         status("Saved locally");
       }
@@ -893,8 +1212,10 @@ async function start() {
   }
   if (standalone) {
     profile = {personal: {}, education: [], workExperience: [], projects: [], skills: [],
-      sectionOrder: sections.filter(s => s.key !== "settings").map(s => s.key),
-      resumeSettings: {header: {fullAddress: false, cityState: true, linkedIn: true, github: true, website: true, phone: true},
+      sectionOrder: sections.filter(s => !["settings", "history"].includes(s.key)).map(s => s.key),
+      resumeSettings: {template: "Charter.tex",
+        defaultResume: {file: "default-resume.pdf", preferForBroadRoles: true, preferForFewKeywords: true},
+        header: {fullAddress: false, cityState: true, linkedIn: true, github: true, website: true, phone: true},
         education: {gpa: false, coursework: false}}};
     status("Draft mode", "alert");
     $("warning").className = "draft";
@@ -904,9 +1225,8 @@ async function start() {
     $("folder").replaceChildren(icon("download"), element("span", "button-copy", "Save copy"));
     $("folder").setAttribute("aria-label", "Save copy");
     $("folder").onclick = download;
-    $("template-info").textContent = "Place .tex files in the templates folder. Use your Start Folio launcher to manage templates here.";
-    $("attach").hidden = true;
   }
   setupTabs();
+  refreshResources();
 }
 start();

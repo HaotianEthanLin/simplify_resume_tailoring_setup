@@ -10,13 +10,18 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from application_history import read_history
 
 ROOT = Path(__file__).resolve().parent
 PROFILE = ROOT / "profile.json"
 TEMPLATES = ROOT / "templates"
+DEFAULT_PDF = ROOT / "default-resume.pdf"
+PDF_LIMIT = 10 * 1024 * 1024
 LOCK = threading.Lock()
 SECTIONS = ["personal", "education", "workExperience", "projects", "skills"]
 DEFAULT_SETTINGS = {
+    "template": "Charter.tex",
+    "defaultResume": {"file": DEFAULT_PDF.name, "preferForBroadRoles": True, "preferForFewKeywords": True},
     "header": {"fullAddress": False, "cityState": True, "linkedIn": True,
                "github": True, "website": True, "phone": True},
     "education": {"gpa": False, "coursework": False},
@@ -45,7 +50,9 @@ def migrate_profile(data):
     legacy = data["personal"].pop("skills", "")
     if legacy:
         skills.extend(split(legacy))
-    data.setdefault("resumeSettings", DEFAULT_SETTINGS)
+    prefs = data.setdefault("resumeSettings", {})
+    for key, default in DEFAULT_SETTINGS.items():
+        prefs.setdefault(key, default)
     names = {s.lower(): s for s in skills}
 
     def register(name):
@@ -76,6 +83,11 @@ def migrate_profile(data):
     return data
 
 
+def template_name(name):
+    return (isinstance(name, str) and name.lower().endswith(".tex")
+            and not re.search(r'[\\/:*?"<>|\x00-\x1f]', name) and not name.startswith("."))
+
+
 def valid_profile(data):
     def skill_list(values):
         return isinstance(values, list) and all(isinstance(v, str) and v.strip() for v in values)
@@ -85,14 +97,26 @@ def valid_profile(data):
 
     if not isinstance(data, dict) or not record(data.get("personal")) or "skills" in data["personal"]:
         return False
+    if "eeo" in data and (not isinstance(data["eeo"], dict)
+                          or not all(isinstance(v, str) for v in data["eeo"].values())):
+        return False
+    auth = data.get("workAuthorization", {})
+    if not isinstance(auth, dict) or not all(isinstance(v, bool) for v in auth.values()):
+        return False
     order = data.get("sectionOrder")
     if not isinstance(order, list) or len(order) != len(SECTIONS) or not all(k in order for k in SECTIONS):
         return False
     prefs = data.get("resumeSettings")
     if not isinstance(prefs, dict):
         return False
-    for group, defaults in DEFAULT_SETTINGS.items():
-        if not isinstance(prefs.get(group), dict) or not all(isinstance(prefs[group].get(k), bool) for k in defaults):
+    if not template_name(prefs.get("template")):
+        return False
+    policy = prefs.get("defaultResume")
+    if not isinstance(policy, dict) or policy.get("file") != DEFAULT_PDF.name:
+        return False
+    for group in ("header", "education", "defaultResume"):
+        flags = [k for k, v in DEFAULT_SETTINGS[group].items() if isinstance(v, bool)]
+        if not isinstance(prefs.get(group), dict) or not all(isinstance(prefs[group].get(k), bool) for k in flags):
             return False
     if not skill_list(data.get("skills")) or not isinstance(data.get("education"), list):
         return False
@@ -128,18 +152,26 @@ def save_profile(data, etag):
     with LOCK:
         if version(PROFILE.read_bytes()) != etag:
             return None
-        # Write alongside the original so replacement is atomic on the same volume.
-        with tempfile.NamedTemporaryFile(dir=ROOT, delete=False) as tmp:
-            path = Path(tmp.name)
-        try:
-            path.write_bytes(encoded)
-            os.replace(path, PROFILE)
-        finally:
-            path.unlink(missing_ok=True)
+        atomic_write(PROFILE, encoded)
     return version(encoded)
 
 
+def atomic_write(target, data):
+    # Replace on the same volume, keeping the previous file intact on failure.
+    with tempfile.NamedTemporaryFile(dir=ROOT, delete=False) as tmp:
+        path = Path(tmp.name)
+    try:
+        path.write_bytes(data)
+        os.replace(path, target)
+    finally:
+        path.unlink(missing_ok=True)
+
+
 def prepare_profile():
+    if not PROFILE.exists():
+        blank = {"personal": {}, "education": [], "workExperience": [], "projects": []}
+        with PROFILE.open("x", encoding="utf-8") as file:
+            json.dump(migrate_profile(blank), file, indent=2)
     original = PROFILE.read_bytes()
     data = json.loads(original)
     if valid_profile(data):
@@ -149,18 +181,28 @@ def prepare_profile():
         raise ValueError("Profile changed during migration")
 
 
-def add_template(data):
-    item = json.loads(data)
-    name, source = item["name"], item["source"]
-    if (not isinstance(name, str) or not isinstance(source, str)
-            or not re.fullmatch(r"[\w-][\w. ()-]{0,119}\.tex", name, re.I)
-            or re.match(r"(CON|PRN|AUX|NUL|COM\d|LPT\d)\s*\.", name, re.I)
-            or not source.strip() or "\0" in source):
-        raise ValueError("Invalid template")
-    if TEMPLATES.resolve().parent != ROOT:
-        raise ValueError("Invalid folder")
-    with (TEMPLATES / name).open("x", encoding="utf-8", newline="") as file:
-        file.write(source)
+def resume_info():
+    if not DEFAULT_PDF.is_file():
+        return None
+    stat = DEFAULT_PDF.stat()
+    return {"size": stat.st_size, "updated": int(stat.st_mtime * 1000),
+            "etag": version(DEFAULT_PDF.read_bytes())}
+
+
+def save_resume(data, etag):
+    # Basic PDF structure checks. Never execute an upload or use its client filename.
+    trailer = re.search(rb"startxref\s+(\d+)\s+%%EOF\s*\Z", data[-2048:])
+    if not re.match(rb"%PDF-\d\.\d", data) or not trailer:
+        raise ValueError("Invalid PDF")
+    offset = int(trailer[1])
+    if not re.match(rb"(?:xref\b|\d+\s+\d+\s+obj\b)", data[offset:offset + 64]):
+        raise ValueError("Invalid cross-reference")
+    with LOCK:
+        current = resume_info()
+        if etag != (current["etag"] if current else '"missing"'):
+            return None
+        atomic_write(DEFAULT_PDF, data)
+        return resume_info()
 
 
 class Editor(BaseHTTPRequestHandler):
@@ -185,7 +227,8 @@ class Editor(BaseHTTPRequestHandler):
         return (self.headers.get("Host") == host
                 and self.headers.get("Sec-Fetch-Site", "none") in ("same-origin", "none")
                 and (not write or (self.headers.get("Origin") == "http://" + host
-                                    and self.headers.get_content_type() == "application/json")))
+                                    and self.headers.get_content_type() ==
+                                    ("application/pdf" if self.path == "/api/resume" else "application/json"))))
 
     def do_GET(self):
         if not self.allowed():
@@ -197,10 +240,18 @@ class Editor(BaseHTTPRequestHandler):
             if self.path == "/api/profile":
                 data = PROFILE.read_bytes()
                 return self.reply(200, data, etag=version(data))
-            if self.path == "/api/templates":
+            if self.path == "/api/application-history":
+                try:
+                    history = read_history()
+                except ValueError:
+                    return self.reply(422)
+                return self.reply(200, json.dumps(history).encode())
+            if self.path == "/api/resources":
                 names = sorted(p.name for p in TEMPLATES.iterdir()
-                               if p.is_file() and p.suffix.lower() == ".tex")
-                return self.reply(200, json.dumps(names).encode())
+                               if p.is_file() and not p.is_symlink() and template_name(p.name))
+                return self.reply(200, json.dumps({"templates": names, "resume": resume_info()}).encode())
+            if self.path == "/api/resume" and DEFAULT_PDF.is_file():
+                return self.reply(200, DEFAULT_PDF.read_bytes(), "application/pdf")
             self.reply(404)
         except OSError:
             self.reply(500)
@@ -210,15 +261,18 @@ class Editor(BaseHTTPRequestHandler):
             return self.reply(403)
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 4 * 1024 * 1024:
+            limit = PDF_LIMIT if self.path == "/api/resume" else 4 * 1024 * 1024
+            if not 0 < size <= limit:
                 return self.reply(413)
             data = self.rfile.read(size)
+            if len(data) != size:
+                return self.reply(400)
             if self.path == "/api/profile":
                 tag = save_profile(data, self.headers.get("If-Match"))
                 return self.reply(204, etag=tag) if tag else self.reply(409)
-            if self.path == "/api/templates":
-                add_template(data)
-                return self.reply(204)
+            if self.path == "/api/resume":
+                info = save_resume(data, self.headers.get("If-Match"))
+                return self.reply(200, json.dumps(info).encode()) if info else self.reply(409)
             if self.path == "/api/folder":
                 if os.name == "nt":
                     os.startfile(ROOT)

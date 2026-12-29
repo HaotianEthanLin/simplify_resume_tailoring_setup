@@ -25,7 +25,15 @@
     <section class="hero" aria-labelledby="title">
       <h1 id="title">Resume profile</h1>
       <p>Keep your details in one place for tailored resumes.</p>
-      <button id="templates" aria-haspopup="dialog"><span data-icon="template"></span>LaTeX templates<span data-icon="chevron"></span></button>
+      <div class="resume-controls">
+        <label class="template-choice">
+          <span data-icon="template"></span>
+          <span>Template</span>
+          <select id="template" aria-label="Resume template" disabled></select>
+          <span data-icon="down"></span>
+        </label>
+        <button id="resume" aria-haspopup="dialog"><span data-icon="document"></span>Default resume<span data-icon="chevron"></span></button>
+      </div>
     </section>
     <div class="tab-bar">
       <nav id="tabs" role="tablist" aria-label="Profile sections"></nav>
@@ -47,16 +55,21 @@
     <div id="matches"></div>
     <div class="row"><span id="tag-count" role="status"></span><button class="primary" id="done-picker">Done</button></div>
   </dialog>
-  <dialog id="library" aria-labelledby="library-title">
+  <dialog id="default-dialog" aria-labelledby="default-title">
     <div class="row">
-      <h2 id="library-title">LaTeX templates</h2>
-      <button class="icon-only" aria-label="Close templates" id="close-library"><span data-icon="close"></span></button>
+      <h2 id="default-title">Default resume</h2>
+      <button class="icon-only" aria-label="Close default resume" id="close-default"><span data-icon="close"></span></button>
     </div>
-    <p id="template-info">Add .tex files for your agent to use. You can edit or remove them in the templates folder.</p>
-    <div id="files"></div>
+    <p>Your agent should favor this PDF when a posting has few keywords or very broad requirements.</p>
+    <div class="pdf-info" id="pdf-info" hidden>
+      <span data-icon="document"></span>
+      <div><strong>default-resume.pdf</strong><small id="pdf-details"></small></div>
+      <a href="/api/resume" target="_blank" rel="noopener">View PDF</a>
+    </div>
+    <p id="pdf-help" class="skill-help"></p>
     <p id="file-error" role="alert" hidden></p>
-    <button id="attach"><span data-icon="plus"></span>Add .tex files</button>
-    <input type="file" id="sources" accept=".tex" multiple hidden>
+    <button id="upload-pdf" class="primary"><span data-icon="upload"></span><span id="upload-label">Upload PDF</span></button>
+    <input type="file" id="resume-file" accept=".pdf,application/pdf" hidden>
   </dialog>
   <dialog id="review" aria-labelledby="review-title">
     <div class="row">

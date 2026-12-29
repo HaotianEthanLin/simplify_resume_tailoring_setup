@@ -1,0 +1,8 @@
+/profile.json
+/application-history.json
+/application-history.lock
+/application-history.tmp
+/history-inbox*.json
+/default-resume.pdf
+/generated/
+__pycache__/

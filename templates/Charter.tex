@@ -1,0 +1,56 @@
+% Folio | Charter
+% Run render_resume.py with a selected profile to populate the two markers.
+% Keep the body in reading order. Use normal text for every visible contact field.
+\documentclass[10pt,letterpaper]{article}
+\usepackage[ignoreheadfoot,top=0.7cm,bottom=0.7cm,left=1.4cm,right=1.4cm]{geometry}
+\usepackage{iftex}
+\ifPDFTeX
+  \input{glyphtounicode}
+  \pdfgentounicode=1
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{charter}
+  \usepackage[protrusion=false,expansion=false]{microtype}
+  \DisableLigatures{encoding = *, family = *}
+\else
+  % OpenType Charter. Keep individual characters in the PDF text layer.
+  \usepackage{fontspec}
+  \setmainfont{XCharter}[
+    Extension=.otf,UprightFont=*-Roman,BoldFont=*-Bold,
+    ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic,
+    RawFeature={-kern,-liga,-clig}]
+\fi
+\usepackage{titlesec}
+\usepackage{needspace}
+\usepackage{enumitem}
+\usepackage[unicode,hidelinks]{hyperref}
+
+\pagestyle{empty}
+\setcounter{secnumdepth}{0}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedright
+\raggedbottom
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\titleformat{\section}{\needspace{4\baselineskip}\bfseries\large}{}{0pt}{}[\vspace{1pt}\titlerule]
+\titlespacing*{\section}{0pt}{0.15cm}{0.15cm}
+
+\newcommand{\ResumeName}[1]{{\fontsize{25pt}{27pt}\selectfont #1\par}}
+\newcommand{\ContactLine}[1]{\vspace{3pt}#1\par}
+\newcommand{\ContactSep}{\enspace\textbar\enspace}
+\newcommand{\SkillLine}[2]{\textbf{#1:} #2\par\smallskip}
+% Both sides of a row are one paragraph, with a break allowed before the date.
+\newcommand{\ResumeRow}[2]{#1\unskip\nobreak\hspace{0.6em}\hfill\mbox{#2}\par}
+\newcommand{\EntryTitle}[2]{\needspace{3\baselineskip}\ResumeRow{\textbf{#1}}{#2}}
+\newcommand{\EntryRole}[2]{\ResumeRow{\textit{#1}}{#2}}
+\newcommand{\School}[3]{\ResumeRow{\textbf{#1}#2}{#3}}
+\newenvironment{highlights}{%
+  \begin{itemize}[label=\textbullet,leftmargin=10pt,topsep=0.1cm,
+    itemsep=0.1cm,parsep=0pt,partopsep=0pt]
+}{\end{itemize}}
+
+% FOLIO:METADATA
+\begin{document}
+% FOLIO:BODY
+\end{document}

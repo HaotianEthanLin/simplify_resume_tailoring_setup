@@ -13,7 +13,7 @@
 body, h1, h2, p { margin: 0 }
 .wrap { width: min(1080px, 90%); margin: 0 auto }
 .topbar { background: white; border-bottom: 1px solid var(--line) }
-.bar, .actions, .brand, button, #status, .row, .field-label, .check, footer, .file {
+.bar, .actions, .brand, button, #status, .row, .field-label, .check, footer, .pdf-info, .template-choice, .resume-controls {
   display: flex; align-items: center;
 }
 .bar, .row, .field-label { justify-content: space-between }
@@ -43,23 +43,32 @@ button:focus-visible, [role=tabpanel]:focus-visible { outline: 3px solid #65bbac
 }
 h1 { font-size: 38px; font-weight: 700; line-height: 1.2; letter-spacing: -1.55px; color: #103b34 }
 .hero p { color: #425f59; font-size: 16px; margin: 6px 0 20px }
-.hero button {
-  background: #ffffffba; border-color: #bdd5ca; color: #1d564b; min-height: 36px;
-  font-size: 13px; border-radius: 8px; padding: 0 11px; gap: 8px;
+.resume-controls { gap: 10px; flex-wrap: wrap }
+.template-choice { position: relative; cursor: pointer }
+.template-choice > span { color: #506e65; font-weight: 450 }
+.template-choice > svg:last-child { position: absolute; width: 15px; right: 10px; pointer-events: none }
+.template-choice select {
+  appearance: none; border: 0; outline: none; color: inherit; font: inherit; cursor: pointer;
+  background: transparent; padding: 0 20px 0 0; max-width: 116px; text-overflow: ellipsis; height: 34px;
 }
-.hero button:hover { background: white }
+.template-choice:focus-within { outline: 3px solid #65bbac; outline-offset: 3px }
+.hero button, .template-choice {
+  background: #ffffffd9; color: #1d564b; min-height: 36px;
+  font-size: 13px; border: 1px solid #bdd5ca; font-weight: 600; border-radius: 8px; padding: 0 11px; gap: 8px;
+}
+.hero button:hover, .template-choice:hover { background: white }
 .hero button svg:last-child { width: 15px; margin-left: 3px }
 .tab-bar { display: flex; align-items: center; border-bottom: 1px solid #d8e1df; margin-bottom: 24px }
-#tabs { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); min-width: 0 }
-[role=tab] {
+#tabs { flex: 1; display: flex; min-width: 0 }
+#tabs [role=tab] {
   border: 0; background: none; border-bottom: 3px solid transparent; box-shadow: none;
   border-radius: 0; min-height: 59px; margin-bottom: -1px;
-  font-size: 15px; padding: 0 2px; color: #59686c; gap: 8px;
+  flex: 1 1 auto; white-space: nowrap; font-size: 15px; padding: 0 2px; color: #59686c; gap: 8px;
   user-select: none; -webkit-user-select: none; cursor: pointer;
 }
-[role=tab] svg { width: 20px; height: 20px }
-[role=tab]:hover { background: transparent; color: var(--green); border-color: #a2cfc1 }
-[role=tab][aria-selected=true] { color: var(--green); border-color: currentColor }
+#tabs [role=tab] svg { width: 20px; height: 20px }
+#tabs [role=tab]:hover { background: transparent; color: var(--green); border-color: #a2cfc1 }
+#tabs [role=tab][aria-selected=true] { color: var(--green); border-color: currentColor }
 .order-item.dragging { z-index: 1; cursor: grabbing; background: white; color: var(--green);
   border-radius: 10px; border-color: transparent; box-shadow: 0 4px 16px #102d2926 }
 @media(prefers-reduced-motion: no-preference) {
@@ -78,7 +87,7 @@ h2 { color: var(--ink); font-size: 21px; font-weight: 650; letter-spacing: -.6px
 .field-label, .check { font-size: 14px; font-weight: 550; margin-bottom: 8px; line-height: 1.35 }
 .control { display: block; position: relative }
 .control svg { position: absolute; left: 14px; top: 14px; color: #78898b; pointer-events: none }
-input:not([type=checkbox]), textarea {
+input:not([type=checkbox]), textarea, .answer-card select {
   display: block; width: 100%; min-width: 0; border: 1px solid #d3dddc;
   border-radius: 9px; height: 46px; background: #fff; padding: 0 14px;
   color: var(--ink); font: inherit; box-shadow: 0 1px 2px #1a3b3510;
@@ -88,10 +97,16 @@ input[hidden] { display: none !important }
 .control svg + input:not([type=checkbox]) { padding-left: 43px }
 textarea { resize: vertical; min-height: 110px; height: 116px; padding: 12px 14px }
 input::placeholder, textarea::placeholder { color: #889599; opacity: 1 }
-input:not([type=checkbox]):focus, textarea:focus {
+input:not([type=checkbox]):focus, textarea:focus, .answer-card select:focus {
   outline: none; border-color: #249781; box-shadow: 0 0 0 3px #1694791a;
 }
 .control:focus-within svg { color: var(--green) }
+.eeo-card .row { flex-wrap: wrap }
+.eeo-card button { min-height: 34px; padding: 0 12px; color: var(--green); font-size: 13px }
+.answer-card select { appearance: none; padding-right: 40px; text-overflow: ellipsis; cursor: pointer }
+.answer-card select:has(option[value=""]:checked) { color: var(--muted) }
+.answer-card option { color: var(--ink) }
+.answer-card .control svg { left: auto; right: 14px }
 input:not([type=checkbox]):disabled { color: #576b65; background: #f2f6f4 }
 input[type=email]:user-invalid { border-color: var(--red) }
 .check { gap: 8px; cursor: pointer; margin: -4px 0 0; font-weight: 450 }
@@ -120,15 +135,18 @@ footer svg { width: 15px }
 dialog { width: min(92%, 480px); color: var(--ink); padding: 24px; box-shadow: 0 15px 80px #182d2940 }
 dialog::backdrop { background: #0c272560 }
 dialog p { color: var(--muted); margin: 14px 0 22px; overflow-wrap: anywhere }
-.file { border-top: 1px solid var(--line); padding: 10px 0; gap: 10px; overflow-wrap: anywhere }
-.file button { margin-left: auto }
-#attach { margin-top: 10px; color: var(--green) }
+.pdf-info { border: 1px solid var(--line); border-radius: 10px; padding: 14px; gap: 12px; background: #f7faf9; flex-wrap: wrap }
+.pdf-info svg { color: var(--green); width: 24px; height: 24px }
+.pdf-info small { display: block; color: var(--muted) }
+.pdf-info a { color: var(--green); margin-left: auto; font-weight: 600; font-size: 14px }
+#pdf-help { margin: 16px 0 }
+#upload-pdf { margin-left: auto }
 .danger, .danger:hover { background: var(--red); border-color: var(--red); color: white }
 #warning, #file-error { background: #fff1e9; color: #932e20; padding: 14px; margin-top: 18px; border-radius: 8px }
 #toast:not(:empty) { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92%; padding: 12px 18px; font-size: 14px; border-radius: 10px; box-shadow: 0 2px 12px #1234; color: white; background: #193b33 }
 @media(max-width: 1070px) {
-  #tab-workExperience .long, #tab-settings .long { display: none }
-  .settings-name { display: inline-block; text-transform: capitalize }
+  #tab-workExperience .long, #tab-settings .long, #tab-history .long { display: none }
+  .short-name { display: inline-block; text-transform: capitalize }
 }
 @media(max-width: 960px) {
   .hero { background-size: 920px 100%; background-position: 25% center; padding-left: 28px }
@@ -142,7 +160,7 @@ dialog p { color: var(--muted); margin: 14px 0 22px; overflow-wrap: anywhere }
   .hero { background-position: 38% center }
   .hero p { max-width: 290px; font-size: 15px }
   h1 { font-size: 34px }
-  [role=tab] { gap: 5px; font-size: 14px; padding: 0 1px }
+  #tabs [role=tab] { gap: 5px; font-size: 14px; padding: 0 1px }
 }
 @media(max-width: 640px) {
   .wrap { width: calc(100% - 32px) }
@@ -152,15 +170,17 @@ dialog p { color: var(--muted); margin: 14px 0 22px; overflow-wrap: anywhere }
   .actions { gap: 7px }
   .bar button { min-height: 36px; padding: 0 10px; font-size: 13px; gap: 5px }
   .long, .button-copy, #status span { display: none }
-  .hero { margin: 18px 0 9px; padding: 21px 19px 42px; border-radius: 14px;
+  .hero { margin: 18px 0 9px; padding: 21px 19px 22px; border-radius: 14px;
     background-size: 690px 142px; background-position: 100% bottom;
     background-image: linear-gradient(#e8f6ef, transparent 47%),url(landscape.svg); }
   .hero p { font-size: 14px; max-width: min(55%, 195px); margin: 7px 0 15px }
   h1 { font-size: 29px; letter-spacing: -1.1px }
-  .hero button { min-height: 33px; background: #ffffffeb; font-size: 12px; padding: 0 8px; gap: 5px }
+  .resume-controls { align-items: flex-start; flex-direction: column; gap: 6px }
+  .template-choice select { height: 31px; max-width: 88px }
+  .hero button, .template-choice { min-height: 33px; background: #ffffffeb; font-size: 12px; padding: 0 8px; gap: 5px }
   .tab-bar { margin-bottom: 16px }
-  [role=tab] { font-size: 12px; flex: 1; min-height: 66px; padding: 0 1px; gap: 4px; flex-direction: column }
-  [role=tab] svg { height: 19px }
+  #tabs [role=tab] { font-size: 12px; flex: 1; min-height: 66px; padding: 0 1px; gap: 4px; flex-direction: column }
+  #tabs [role=tab] svg { height: 19px }
   .grid { grid-template-columns: 1fr; margin-top: 19px }
   .card { padding: 19px 18px 23px; margin-bottom: 15px; border-radius: 13px }
   h2 { font-size: 19px }
@@ -168,7 +188,7 @@ dialog p { color: var(--muted); margin: 14px 0 22px; overflow-wrap: anywhere }
   .skill-input input:not([type=checkbox]) { flex: 1 0 118px }
   .skill-input button { padding: 0 10px; gap: 4px }
   .skill-help { font-size: 13px }
-  input:not([type=checkbox]), textarea { font-size: 16px }
+  input:not([type=checkbox]), textarea, .answer-card select { font-size: 16px }
   footer { font-size: 12px; text-align: left; padding: 26px 4px }
 }
 @media(max-width: 490px) {
@@ -262,10 +282,55 @@ button:disabled { opacity: .4; cursor: default }
   .points h3 { font-size: 16px }
 }
 @media(max-width: 405px) {
-  #tabs { grid-template-columns: repeat(3, minmax(0,1fr)); row-gap: 2px }
-  [role=tab] { min-height: 50px; flex-direction: row; font-size: 12px }
-  [role=tab] svg { width: 16px }
   .settings .card { padding: 17px 13px }
   .order-item { padding-right: 3px }
   .points .row { gap: 4px }
+}
+
+.answer-card .grid { align-items: end }
+.history-card .row { flex-wrap: wrap }
+.history-card .row > button { min-height: 36px; padding: 0 12px; font-size: 13px; color: var(--deep) }
+.history-tools { margin: 19px 0 16px }
+.history-tabs { display: flex; padding: 4px; gap: 3px; background: #eff4f2; border-radius: 11px }
+.history-tabs button { padding: 0 13px; border: 0; background: none; min-height: 36px; color: var(--muted); box-shadow: none }
+.history-tabs [aria-selected=true] { color: var(--deep); background: white; box-shadow: 0 1px 4px #14302619 }
+.history-count { line-height: 21px; min-width: 21px; padding: 0 6px; border-radius: 14px; background: #dfe9e5; font-size: 12px }
+[aria-selected=true] .history-count { background: #d9f1e8 }
+.history-time, .history-notice, .applications time { font-size: 13px; color: var(--muted) }
+.history-notice:not(:empty) { padding: 12px 0 }
+.history-empty { padding: 42px 18px 36px; text-align: center; border-top: 1px solid var(--line) }
+.history-empty svg { width: 48px; height: 48px; margin: auto; padding: 12px; color: var(--green); background: #e9f6f0; border-radius: 50% }
+.history-empty h3 { margin: 13px 0 6px; font-size: 17px }
+.history-empty p { color: var(--muted); max-width: 425px; font-size: 14px; margin: auto }
+.applications { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; overflow-wrap: anywhere }
+.applications th { padding: 10px 12px; background: #f5f8f7; color: var(--muted); font-weight: 600; font-size: 13px }
+.applications td { padding: 19px 12px; vertical-align: top; border-bottom: 1px solid var(--line) }
+.applications tr:last-child td { border: none }
+.applications td:first-child { width: 38% }
+.applications td.pause-reason { width: 34% }
+.applications .company, .applications .fit { display: block; margin-top: 4px; color: var(--muted) }
+.applications .pause-reason p { margin-top: 5px }
+.applications strong { font-weight: 600 }
+.applications a { color: var(--green); text-decoration: none; display: inline-flex; align-items: center; gap: 5px; font-weight: 600 }
+.applications a:hover { text-decoration: underline }
+.applications a svg { width: 16px }
+.applications th:last-child, .applications td:last-child { text-align: right; width: 95px }
+@media (max-width: 820px) {
+  #tabs [role=tab] { font-size: 13px; flex-direction: column; gap: 4px; min-height: 64px }
+  .applications, .applications tbody, .applications tr, .applications td { display: block }
+  .applications thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .applications tr { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 18px 0; border-top: 1px solid var(--line) }
+  .applications td, .applications td:first-child, .applications td.pause-reason, .applications td:last-child {
+    width: auto; padding: 0; border: 0; min-width: 0 }
+  .applications td:last-child { grid-row: 1; grid-column: 2 }
+  .applications td:not(:first-child,:last-child) { grid-column: 1/-1 }
+}
+@media (max-width: 560px) {
+  #tabs { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); row-gap: 5px }
+  #tabs [role=tab] { grid-column: span 3; font-size: 12px; min-height: 52px }
+  #tabs [role=tab]:nth-child(n+5) { grid-column: span 4 }
+  .history-tabs button { padding: 0 8px; font-size: 13px; gap: 5px }
+  .history-time { font-size: 12px }
+  .history-card .row > button { padding: 0 8px; gap: 5px }
+  .history-empty { padding-inline: 0 }
 }
