@@ -27,6 +27,7 @@ Use the banner and the first six tabs to prepare your material. The seventh tab 
 - Under **Personal info**, use **Location** for a short public location and **Application address** for a full mailing address. ZIP and postal codes are text, so leading zeros are preserved.
 - **Work authorization** records U.S. work eligibility and the need for sponsorship now or in the future separately. Both start unanswered. Answers are stored in `profile.json` under `workAuthorization` and are excluded from Preview and rendered resumes.
 - **EEO information** is optional. Choose **Prefer not to disclose** for individual questions or **Decline all** for the whole section. **Unanswered** clears a saved response. Answers are stored in plain text under `eeo` in `profile.json` and are visible if you share the file. Folio excludes them from Preview and generated resumes.
+- LGBTQ+ identification, sexual orientation and pronouns are independent questions. Choose **Self-describe…** for sexual orientation or pronouns to enter your own wording.
 - In **Education**, enter each school, degree, field of study, location and dates. Add GPA, honors, coursework and activities where applicable. Mark an ongoing degree accurately.
 - In **Work experience** and **Projects**, enter the organization or project, role and dates. Each entry has **Sample bullet points** for the core contributions and **Extra facts** for supporting details. Press Enter for another point or Shift + Enter for a line break. Choose **Tag skills** on each point to select existing skills or add new ones.
 - **Skills** includes both skills you enter directly and new skills added while tagging. Removing a tag leaves the skill available for reuse. Renaming a skill updates its tags everywhere. Removing a skill that is in use asks for confirmation before clearing those tags.
@@ -74,6 +75,16 @@ These are suggested workflows. Check the tools and permissions available in your
 Start a fresh session and ask the agent to recall your rules, including the salary floor and submission limits. If it cannot, supply the brief again or configure private cloud instructions for that task. Check that it can access the latest profile and distinguish previous submissions from paused roles. Test history updates in a disposable folder. Once satisfied, explicitly authorize the desired actions and limits. You can also keep the workflow draft-only.
 
 ## Application history
+
+**Submitted** and **Paused** each show 20 roles per page, newest first. When more than 20 roles match, use **Previous** and **Next** at the bottom of the list. Each tab remembers its page while you switch between them. Changing a filter returns both tabs to page one.
+
+Use the search bar to match part of a company name or role title, or the beginning of a job link such as `jobs.example.org/engineering`. You can paste a full link too. Search ignores capitalization and the leading `http://` or `https://` in links.
+
+Choose **All time** or the last **1, 3 or 7 days** (rolling 24, 72 or 168 hours). Search and time filters apply together across both tabs. The counts show matching applications. **Clear filters** restores the full history. Submitted uses the submission time and Paused uses the pause time, even for records synced later.
+
+In **Paused**, the **Pause reason** column shows the agent's optional `reason`. It stays blank when the agent omits the field or supplies an empty string. A separate **Notes** column appears when the agent provides a next step or an explanation of fit.
+
+Choose **Edit** on a paused role to update your local history. **Mark as submitted** records a submission you already completed. Check the local date and time, which default to now. Folio moves the role to Submitted and removes all pause details. **Dismiss** followed by **Delete permanently** removes the record. Folio keeps only a fingerprint of the dismissed ID in the Git-ignored `dismissed-pauses.json` to prevent a later sync from restoring that pause. **Cancel** or Escape closes the dialog without changes. None of these actions contacts the employer.
 
 Open **Application history** to see confirmed submissions and promising roles paused for your input. Use **Open** to visit a posting. Times appear in your browser's local time zone, newest first. The page reads `application-history.json` on opening, on focus and every 15 seconds while visible. **Refresh** checks the local file immediately.
 

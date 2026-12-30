@@ -2,6 +2,8 @@
 /application-history.json
 /application-history.lock
 /application-history.tmp
+/dismissed-pauses.json
+/dismissed-pauses.tmp
 /history-inbox*.json
 /default-resume.pdf
 /generated/

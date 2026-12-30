@@ -2,6 +2,7 @@
 
 const $ = id => document.getElementById(id);
 const icons = {
+  search: "M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5",
   history: "M3 11a9 9 0 1 1 2.5 7M3 5v6h6m3-4v5l3 2",
   refresh: "M20 10A8 8 0 0 0 6 6L3 9m0-6v6h6M4 14a8 8 0 0 0 14 4l3-3m0 6v-6h-6",
   external: "M14 3h7v7m0-7L10 14m0-9H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5",
@@ -596,6 +597,13 @@ const eeoFields = [
   ["ethnicity", "Hispanic or Latino ethnicity", ["Hispanic or Latino", "Not Hispanic or Latino"]],
   ["sex", "Sex", ["Female", "Male", "Intersex", "Another designation"]],
   ["genderIdentity", "Gender identity", ["Woman", "Man", "Nonbinary", "Another gender identity"]],
+  ["lgbtq", "Do you identify as LGBTQ+?", ["Yes", "No", "Unsure"]],
+  ["sexualOrientation", "Sexual orientation", [
+    "Asexual", "Bisexual", "Gay", "Heterosexual or straight", "Lesbian", "Pansexual", "Queer", "Questioning",
+  ], "Enter your sexual orientation"],
+  ["pronouns", "Pronouns", [
+    "He/him", "She/her", "They/them", "He/they", "She/they", "Any pronouns", "Use my name",
+  ], "Enter your pronouns"],
   ["disabilityStatus", "Disability status", [
     "I have or have had a disability", "I have never had a disability",
   ]],
@@ -607,6 +615,7 @@ const eeoFields = [
 
 function eeoCard() {
   const decline = "Prefer not to disclose";
+  const custom = "Self-describe…";
   const card = element("section", "card eeo-card answer-card");
   const row = element("div", "row");
   const heading = element("h2", "", "EEO information");
@@ -617,6 +626,7 @@ function eeoCard() {
   row.append(heading, declineAll);
   const grid = element("div", "grid");
   const inputs = new Map();
+  const customInputs = new Map();
   const help = element("p", "skill-help",
     "Optional answers for equal employment opportunity forms. They stay off your resume but are visible to anyone you share profile.json with.");
   card.append(row, help, grid);
@@ -627,26 +637,50 @@ function eeoCard() {
   function storeAnswers() {
     const answers = {};
     for (const [key, select] of inputs) {
-      if (select.value) answers[key] = select.value;
+      const input = customInputs.get(key);
+      if (input) {
+        input.hidden = select.value !== custom;
+        if (input.hidden) input.value = "";
+      }
+      const value = input && !input.hidden ? input.value.trim() : select.value;
+      if (value) answers[key] = value;
     }
     if (Object.keys(answers).length) profile.eeo = answers;
     else delete profile.eeo;
     updateButton();
     save();
   }
-  for (const [key, label, choices] of eeoFields) {
-    const field = element("label", "field");
+  for (const [key, label, choices, prompt] of eeoFields) {
+    const field = element("div", "field");
+    const caption = element("label", "field-label", label);
     const control = element("span", "control");
     const select = element("select");
-    select.name = "eeo-" + key;
+    caption.htmlFor = select.id = select.name = "eeo-" + key;
     select.autocomplete = "off";
     select.add(new Option("Unanswered", ""));
-    for (const choice of [...choices, decline]) select.add(new Option(choice, choice));
-    select.value = profile.eeo?.[key] ?? "";
+    for (const choice of choices) select.add(new Option(choice, choice));
+    if (prompt) select.add(new Option(custom, custom));
+    select.add(new Option(decline, decline));
+    const saved = profile.eeo?.[key] ?? "";
+    select.value = saved;
     select.onchange = storeAnswers;
     inputs.set(key, select);
     control.append(select, icon("down"));
-    field.append(element("span", "field-label", label), control);
+    field.append(caption, control);
+    if (prompt) {
+      const input = element("input", "eeo-custom");
+      input.autocomplete = "off";
+      input.placeholder = prompt;
+      input.setAttribute("aria-label", prompt);
+      if (saved && !select.value) {
+        select.value = custom;
+        input.value = saved;
+      }
+      input.hidden = select.value !== custom;
+      input.oninput = storeAnswers;
+      customInputs.set(key, input);
+      field.append(input);
+    }
     grid.append(field);
   }
   declineAll.onclick = () => {
@@ -661,7 +695,19 @@ function eeoCard() {
 
 let stopHistoryUpdates = () => {};
 
+function historyStamp(record) {
+  return record.status === "paused" ? record.pausedAt : record.submittedAt;
+}
+
+function historyMatches(record, query, prefix) {
+  return !query || record.title.toLowerCase().includes(query) ||
+    record.company?.toLowerCase().includes(query) ||
+    (prefix && record.url.toLowerCase().replace(/^https?:\/\//, "").startsWith(prefix));
+}
+
 function historyPanel() {
+  const pageSize = 20;
+  const pages = {submitted: 1, paused: 1};
   const card = element("section", "card history-card");
   const heading = element("div", "row");
   const refresh = button("Refresh", "refresh", () => load(true));
@@ -678,27 +724,177 @@ function historyPanel() {
   const checked = element("span", "history-time");
   const tools = element("div", "row history-tools");
   tools.append(tabs, checked);
-  card.append(heading, tools, notice, results);
+  const filters = element("div", "history-filters");
+  filters.setAttribute("role", "search");
+  filters.setAttribute("aria-label", "Application history");
+  const searchBox = element("div", "control");
+  const search = element("input");
+  search.type = "search";
+  search.placeholder = "Search company, role or link";
+  search.setAttribute("aria-label", "Search by company, role title or link prefix");
+  search.autocomplete = "off";
+  searchBox.append(icon("search"), search);
+  const period = element("select");
+  period.setAttribute("aria-label", "Filter by application time");
+  period.add(new Option("All time", "0"));
+  period.add(new Option("Last 24 hours", "1"));
+  period.add(new Option("Last 3 days", "3"));
+  period.add(new Option("Last 7 days", "7"));
+  const reset = button("Clear filters", "close", () => {
+    search.value = "";
+    period.value = "0";
+    applyFilters();
+    search.focus();
+  });
+  search.oninput = applyFilters;
+  period.onchange = applyFilters;
+  filters.append(searchBox, period, reset);
+  const pager = element("nav", "history-pager");
+  pager.setAttribute("aria-label", "Application history pages");
+  pager.hidden = true;
+  const range = element("span", "history-range");
+  const previous = button("Previous", "back", () => changePage(-1));
+  const pageLabel = element("span", "history-page");
+  pageLabel.setAttribute("role", "status");
+  const nextPage = button("Next", "arrow", () => changePage(1), "", true);
+  pager.append(range, previous, pageLabel, nextPage);
+  card.append(heading, tools, filters, notice, results, pager);
+  results.tabIndex = -1;
   let mode = "submitted";
   let records = null;
+  let lastWindow = [];
+  let revision = 0;
   const format = new Intl.DateTimeFormat(undefined, {
     month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
   });
 
+  function applyFilters() {
+    pages.submitted = pages.paused = 1;
+    render();
+  }
+
+  function changePage(delta) {
+    pages[mode] += delta;
+    render();
+    results.focus({preventScroll: true});
+    tools.scrollIntoView({block: "start"});
+  }
+
+  function editPause(item) {
+    const dialog = $("edit-pause");
+    const submit = $("submit-pause");
+    const dismiss = $("dismiss-pause");
+    const cancel = $("cancel-pause");
+    const error = $("pause-error");
+    const time = $("submission-time");
+    const now = new Date();
+    time.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    time.setCustomValidity("");
+    time.oninput = () => time.setCustomValidity("");
+    $("pause-role").textContent = [item.title, item.company].filter(Boolean).join(" · ");
+    $("pause-heading").textContent = "Edit paused application";
+    $("pause-fields").hidden = false;
+    $("dismiss-warning").hidden = error.hidden = true;
+    dismiss.textContent = "Dismiss";
+    dismiss.classList.remove("danger");
+    submit.hidden = false;
+    cancel.onclick = () => dialog.close();
+    dialog.oncancel = event => { if (cancel.disabled) event.preventDefault(); };
+    dismiss.onclick = () => {
+      if (submit.hidden) return save("dismiss");
+      $("pause-heading").textContent = "Dismiss application?";
+      $("pause-fields").hidden = submit.hidden = error.hidden = true;
+      $("dismiss-warning").hidden = false;
+      dismiss.textContent = "Delete permanently";
+      dismiss.classList.add("danger");
+      cancel.focus();
+    };
+    submit.onclick = () => {
+      const date = new Date(time.value);
+      if (date > new Date()) time.setCustomValidity("Choose a submission time in the past.");
+      if (time.reportValidity()) save("submit", date.toISOString());
+    };
+    dialog.showModal();
+
+    async function save(action, submittedAt) {
+      error.hidden = true;
+      submit.disabled = dismiss.disabled = cancel.disabled = true;
+      try {
+        const response = await post("application-history", {record: item, action, submittedAt});
+        if (!response.ok) {
+          error.textContent = response.status === 409
+            ? "History changed or is busy. Cancel, refresh and review the application again."
+            : "Couldn’t save this change. Check your local Folio server and try again.";
+          error.hidden = false;
+          return;
+        }
+        records = await response.json();
+        revision++;
+        dialog.close();
+        render();
+        notice.textContent = "";
+        $("history-paused").focus();
+        notify(action === "submit" ? "Moved to Submitted" : "Paused application deleted");
+      } catch {
+        error.textContent = "Couldn’t verify this change. Cancel and refresh history before retrying.";
+        error.hidden = false;
+      } finally {
+        submit.disabled = dismiss.disabled = cancel.disabled = false;
+      }
+    }
+  }
+
   function render() {
+    const query = search.value.trim().toLowerCase();
+    const prefix = query.replace(/^https?:\/\//, "");
+    const days = Number(period.value);
+    const now = Date.now();
+    const since = now - days * 86400000;
+    const filtered = !!query || days > 0;
+    reset.hidden = !filtered;
+    const matches = records?.filter(record => {
+      if (days) {
+        const time = Date.parse(historyStamp(record));
+        if (time < since || time > now) return false;
+      }
+      return historyMatches(record, query, prefix);
+    });
+    const roles = matches?.filter(r => r.status === mode);
     for (const tab of tabs.children) {
-      const active = tab.dataset.status === mode;
+      const status = tab.dataset.status;
+      const active = status === mode;
       tab.tabIndex = active ? 0 : -1;
       tab.setAttribute("aria-selected", active);
       if (active) results.setAttribute("aria-labelledby", tab.id);
-      tab.lastChild.textContent = records ? records.filter(r => r.status === tab.dataset.status).length : "–";
+      tab.lastChild.textContent = matches ? (active ? roles.length : matches.length - roles.length) : "–";
     }
+    if (!matches) return;
+    const pageCount = Math.max(1, Math.ceil(roles.length / pageSize));
+    // A refresh or edit can remove the last page.
+    const page = Math.min(pages[mode], pageCount);
+    pages[mode] = page;
+    const start = (page - 1) * pageSize;
+    const items = roles.slice(start, start + pageSize);
+    pager.hidden = pageCount <= 1;
+    if (!pager.hidden) {
+      range.textContent = `${start + 1}–${start + items.length} of ${roles.length} roles`;
+      pageLabel.textContent = `Page ${page} of ${pageCount}`;
+      previous.disabled = page === 1;
+      nextPage.disabled = page === pageCount;
+    }
+    // Keep focused links intact while the same matches are visible.
+    if (items.length && items.length === lastWindow.length && items.every((item, i) => item === lastWindow[i])) return;
+    lastWindow = items;
     results.replaceChildren();
-    if (!records) return;
-    const items = records.filter(r => r.status === mode);
     const paused = mode === "paused";
     if (!items.length) {
       const empty = element("div", "history-empty");
+      if (filtered) {
+        empty.append(icon("search"), element("h3", "", `No matching ${mode} applications`),
+          element("p", "", "Try another search or a longer time period."));
+        results.append(empty);
+        return;
+      }
       empty.append(icon(paused ? "pause" : "history"),
         element("h3", "", paused ? "No paused applications" : "No submitted applications yet"),
         element("p", "", paused
@@ -710,7 +906,9 @@ function historyPanel() {
     const table = element("table", "applications");
     table.setAttribute("aria-label", paused ? "Paused applications" : "Submitted applications");
     const header = table.createTHead().insertRow();
-    const labels = paused ? ["Role", "Why it’s paused", "Paused", "Link"] : ["Role", "Submitted", "Link"];
+    const showNotes = paused && items.some(item => item.nextStep || item.fit);
+    const labels = paused ? ["Role", "Pause reason", "Paused", "Actions"] : ["Role", "Submitted", "Link"];
+    if (showNotes) labels.splice(2, 0, "Notes");
     for (const label of labels) {
       const th = element("th", "", label);
       th.scope = "col";
@@ -725,11 +923,15 @@ function historyPanel() {
       if (paused) {
         const reason = row.insertCell();
         reason.className = "pause-reason";
-        reason.append(element("strong", "", item.reason));
-        if (item.nextStep) reason.append(element("p", "", item.nextStep));
-        if (item.fit) reason.append(element("p", "fit", item.fit));
+        reason.textContent = item.reason || "";
+        if (showNotes) {
+          const notes = row.insertCell();
+          notes.className = "pause-notes";
+          if (item.nextStep) notes.append(element("p", "", item.nextStep));
+          if (item.fit) notes.append(element("p", "fit", item.fit));
+        }
       }
-      const stamp = paused ? item.pausedAt : item.submittedAt;
+      const stamp = historyStamp(item);
       const time = element("time", "", format.format(new Date(stamp)));
       time.dateTime = stamp;
       time.title = stamp;
@@ -741,7 +943,15 @@ function historyPanel() {
       link.title = item.url;
       link.setAttribute("aria-label", "Open application for " + item.title);
       link.append(icon("external"));
-      row.insertCell().append(link);
+      const actions = row.insertCell();
+      actions.append(link);
+      if (paused) {
+        const edit = element("button", "edit-pause", "Edit");
+        edit.setAttribute("aria-haspopup", "dialog");
+        edit.setAttribute("aria-label", "Edit paused application for " + item.title);
+        edit.onclick = () => editPause(item);
+        actions.append(edit);
+      }
     }
     results.append(table);
   }
@@ -767,6 +977,7 @@ function historyPanel() {
   render();
   if (standalone) {
     refresh.hidden = true;
+    filters.hidden = true;
     notice.textContent = "Use the Start Folio launcher to read application history from this folder.";
     return card;
   }
@@ -775,6 +986,7 @@ function historyPanel() {
   let loading = false;
   async function load(manual = false) {
     if (loading || document.hidden && !manual) return;
+    const requestedRevision = revision;
     loading = true;
     refresh.disabled = true;
     if (!records) notice.textContent = "Reading application history…";
@@ -782,11 +994,12 @@ function historyPanel() {
       const response = await fetch("/api/application-history", {signal: controller.signal, cache: "no-store"});
       if (!response.ok) throw new Error();
       const next = await response.json();
+      if (requestedRevision !== revision) return;
       if (!Array.isArray(next)) throw new Error();
-      if (JSON.stringify(next) !== JSON.stringify(records)) {
-        records = next;
-        render();
-      }
+      next.sort((a, b) => Date.parse(historyStamp(b)) - Date.parse(historyStamp(a)));
+      const changed = JSON.stringify(next) !== JSON.stringify(records);
+      if (changed) records = next;
+      if (changed || period.value !== "0") render();
       notice.textContent = "";
       checked.textContent = "Checked " + new Date().toLocaleTimeString();
       if (manual) notify("Local history refreshed");

@@ -10,7 +10,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from application_history import read_history
+from application_history import HistoryConflict, edit_pause, read_history
 
 ROOT = Path(__file__).resolve().parent
 PROFILE = ROOT / "profile.json"
@@ -270,6 +270,13 @@ class Editor(BaseHTTPRequestHandler):
             if self.path == "/api/profile":
                 tag = save_profile(data, self.headers.get("If-Match"))
                 return self.reply(204, etag=tag) if tag else self.reply(409)
+            if self.path == "/api/application-history":
+                change = json.loads(data)
+                try:
+                    history = edit_pause(change["record"], change["action"], change.get("submittedAt"))
+                except HistoryConflict:
+                    return self.reply(409)
+                return self.reply(200, json.dumps(history).encode())
             if self.path == "/api/resume":
                 info = save_resume(data, self.headers.get("If-Match"))
                 return self.reply(200, json.dumps(info).encode()) if info else self.reply(409)

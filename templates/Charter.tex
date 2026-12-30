@@ -23,6 +23,7 @@
 \usepackage{titlesec}
 \usepackage{needspace}
 \usepackage{enumitem}
+\usepackage{ragged2e}
 \usepackage[unicode,hidelinks]{hyperref}
 
 \pagestyle{empty}
@@ -46,6 +47,7 @@
 \newcommand{\EntryRole}[2]{\ResumeRow{\textit{#1}}{#2}}
 \newcommand{\School}[3]{\ResumeRow{\textbf{#1}#2}{#3}}
 \newenvironment{highlights}{%
+  \justifying
   \begin{itemize}[label=\textbullet,leftmargin=10pt,topsep=0.1cm,
     itemsep=0.1cm,parsep=0pt,partopsep=0pt]
 }{\end{itemize}}

@@ -87,7 +87,7 @@ h2 { color: var(--ink); font-size: 21px; font-weight: 650; letter-spacing: -.6px
 .field-label, .check { font-size: 14px; font-weight: 550; margin-bottom: 8px; line-height: 1.35 }
 .control { display: block; position: relative }
 .control svg { position: absolute; left: 14px; top: 14px; color: #78898b; pointer-events: none }
-input:not([type=checkbox]), textarea, .answer-card select {
+input:not([type=checkbox]), textarea, .answer-card select, .history-filters select {
   display: block; width: 100%; min-width: 0; border: 1px solid #d3dddc;
   border-radius: 9px; height: 46px; background: #fff; padding: 0 14px;
   color: var(--ink); font: inherit; box-shadow: 0 1px 2px #1a3b3510;
@@ -97,11 +97,12 @@ input[hidden] { display: none !important }
 .control svg + input:not([type=checkbox]) { padding-left: 43px }
 textarea { resize: vertical; min-height: 110px; height: 116px; padding: 12px 14px }
 input::placeholder, textarea::placeholder { color: #889599; opacity: 1 }
-input:not([type=checkbox]):focus, textarea:focus, .answer-card select:focus {
+input:not([type=checkbox]):focus, textarea:focus, .answer-card select:focus, .history-filters select:focus {
   outline: none; border-color: #249781; box-shadow: 0 0 0 3px #1694791a;
 }
 .control:focus-within svg { color: var(--green) }
 .eeo-card .row { flex-wrap: wrap }
+.eeo-custom { margin-top: 8px }
 .eeo-card button { min-height: 34px; padding: 0 12px; color: var(--green); font-size: 13px }
 .answer-card select { appearance: none; padding-right: 40px; text-overflow: ellipsis; cursor: pointer }
 .answer-card select:has(option[value=""]:checked) { color: var(--muted) }
@@ -288,9 +289,24 @@ button:disabled { opacity: .4; cursor: default }
 }
 
 .answer-card .grid { align-items: end }
+.eeo-card .grid { align-items: start }
 .history-card .row { flex-wrap: wrap }
 .history-card .row > button { min-height: 36px; padding: 0 12px; font-size: 13px; color: var(--deep) }
-.history-tools { margin: 19px 0 16px }
+.history-tools { margin: 19px 0 16px; scroll-margin-top: 12px }
+.history-pager {
+  position: sticky; bottom: 0; display: flex; align-items: center; gap: 14px;
+  padding: 14px 0; background: white; border-top: 1px solid var(--line); font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.history-pager button { color: var(--deep); min-height: 36px; padding: 0 12px; font-size: inherit; gap: 6px }
+.history-range { margin-right: auto; color: var(--muted) }
+.history-page { font-weight: 600 }
+body:has(.history-pager:not([hidden])) #toast:not(:empty) { bottom: 100px; pointer-events: none }
+.history-filters { display: flex; align-items: center; gap: 10px; margin-bottom: 18px }
+.history-filters .control { flex: 1; min-width: 0 }
+.history-filters select { width: 150px; cursor: pointer }
+.history-filters button { color: var(--deep); box-shadow: none; border: 0; padding: 0 8px; gap: 5px }
+.history-filters button svg { width: 15px }
 .history-tabs { display: flex; padding: 4px; gap: 3px; background: #eff4f2; border-radius: 11px }
 .history-tabs button { padding: 0 13px; border: 0; background: none; min-height: 36px; color: var(--muted); box-shadow: none }
 .history-tabs [aria-selected=true] { color: var(--deep); background: white; box-shadow: 0 1px 4px #14302619 }
@@ -309,11 +325,34 @@ button:disabled { opacity: .4; cursor: default }
 .applications td:first-child { width: 38% }
 .applications td.pause-reason { width: 34% }
 .applications .company, .applications .fit { display: block; margin-top: 4px; color: var(--muted) }
-.applications .pause-reason p { margin-top: 5px }
+.applications .pause-reason { font-weight: 600 }
+.applications .pause-notes .fit:first-child { margin-top: 0 }
+@media (min-width: 821px) {
+  .applications:has(.pause-notes) td:first-child { width: 24% }
+  .applications:has(.pause-notes) td.pause-reason { width: 20% }
+  .applications td.pause-notes { width: 28% }
+}
 .applications strong { font-weight: 600 }
 .applications a { color: var(--green); text-decoration: none; display: inline-flex; align-items: center; gap: 5px; font-weight: 600 }
 .applications a:hover { text-decoration: underline }
 .applications a svg { width: 16px }
+.applications .edit-pause {
+  min-height: 32px; padding: 0 12px; margin: 8px 0 0 auto; color: var(--deep); font-size: 13px;
+}
+#pause-role { margin: 6px 0 22px; color: var(--deep); font-weight: 600 }
+#edit-pause .actions { flex-wrap: wrap; gap: 8px }
+#edit-pause button { padding: 0 12px }
+#edit-pause p:not(#pause-role) { font-size: 14px }
+#pause-error, #dismiss-pause:not(.danger) { color: var(--red) }
+#dismiss-pause { margin-right: auto }
+#dismiss-pause:not(.danger) { border-color: transparent; box-shadow: none }
+#dismiss-pause:not(.danger):hover { background: #fff2ef }
+@media (max-width: 470px) {
+  #edit-pause .actions { display: grid; grid-template-columns: 1fr 1fr }
+  #submit-pause, #dismiss-pause.danger { grid-column: 1/-1; grid-row: 1 }
+  #dismiss-pause { width: 100% }
+  #dismiss-pause.danger + button { grid-column: 1/-1 }
+}
 .applications th:last-child, .applications td:last-child { text-align: right; width: 95px }
 @media (max-width: 820px) {
   #tabs [role=tab] { font-size: 13px; flex-direction: column; gap: 4px; min-height: 64px }
@@ -322,10 +361,18 @@ button:disabled { opacity: .4; cursor: default }
   .applications tr { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 18px 0; border-top: 1px solid var(--line) }
   .applications td, .applications td:first-child, .applications td.pause-reason, .applications td:last-child {
     width: auto; padding: 0; border: 0; min-width: 0 }
+  .applications td:empty { display: none }
   .applications td:last-child { grid-row: 1; grid-column: 2 }
   .applications td:not(:first-child,:last-child) { grid-column: 1/-1 }
 }
 @media (max-width: 560px) {
+  .history-pager { flex-wrap: wrap; justify-content: space-between; gap: 8px 4px; padding: 10px 0 }
+  .history-range { flex-basis: 100%; text-align: center }
+  .history-pager button { padding: 0 8px }
+  .history-pager button svg { display: none }
+  .history-filters { flex-wrap: wrap }
+  .history-filters .control { flex: 1 0 100% }
+  .history-filters select { flex: 1; font-size: 16px }
   #tabs { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); row-gap: 5px }
   #tabs [role=tab] { grid-column: span 3; font-size: 12px; min-height: 52px }
   #tabs [role=tab]:nth-child(n+5) { grid-column: span 4 }

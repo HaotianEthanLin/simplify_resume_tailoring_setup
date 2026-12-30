@@ -15,6 +15,7 @@ Read [README.md](README.md) and identify whether you have the live local folder,
 | `templates/`, `render_resume.py` | Trusted layout selected by `resumeSettings.template` and the Python formatter. Include `server.py` and `application_history.py` too, since the renderer imports them indirectly or directly. |
 | `generated/` | Private working area for selected JSON, TeX and PDFs. Isolate each role in a distinct subfolder. |
 | `application-history.json`, `application_history.py`, `history-inbox*.json` | Local application ledger, merge helper and optional pending batches. The helper manages its own lock and temporary file. |
+| `dismissed-pauses.json` | Private fingerprints of dismissed record IDs. The helper manages this file to prevent replay of dismissed pauses. |
 | `AGENTS.md`, `README.md`, `.gitignore` | Operating instructions, human setup guide and local exclusions. Git exclusions do not filter manually shared folders. |
 
 Keep personal data out of Git. Do not copy the whole repository or its `.git` directory to the cloud. Use only user-approved files, omit private answers from resume working copies and refresh stale inputs from the local master. A missing file in a snapshot may have been excluded. Check before assuming a blank profile or no previous applications.
@@ -72,6 +73,14 @@ Build a coherent account of what the candidate can do. Lead each entry with the 
 
 **Illustrative rewrite, never candidate evidence.** Suppose the verified notes say the candidate automated a weekly report in Python and preparation fell from two hours to 15 minutes. A concise bullet would be “Automated weekly reporting in Python, cutting preparation time from two hours to 15 minutes.” Without verified timing, use “Built a Python script to generate the weekly report from source data” only if that method is supported.
 
+### Balance the skills section
+
+Use `skillGroups` to group skills by category, such as Languages, Frameworks, and Databases & Tools. Lead each row with the job’s requested skills that the candidate has. If a row looks sparse in the rendered PDF, extend it with other skills **from the same category** in the master profile. Favor skills demonstrated in the selected work and projects, then other complementary strengths.
+
+For example, a JavaScript posting might initially yield only “Languages: JavaScript, SQL.” If the profile also supports Python, Java and Go, use “Languages: JavaScript, SQL, Python, Java, Go.” Put React and similar skills on the Frameworks row. These examples are illustrative only.
+
+Aim for one substantial line per category. Trim lower-priority additions if they cause awkward wrapping or push the resume past one page. Keep a short row when there are no other supported skills. Never invent proficiency, duplicate skills across rows or drop an important match just to balance line lengths.
+
 ## 6. Render and verify exactly one full page
 
 Build a private working JSON from the approved profile. Omit `eeo`, `workAuthorization` and unused personal data. Preserve the saved formatting preferences. Retain the selected entries, set `selectedBullets` explicitly on each, and supply supported `skillGroups` and `selectedCoursework` as appropriate. See [the render instructions](README.md#render-a-selected-resume). Keep raw notes and job descriptions out of the finished resume.
@@ -82,6 +91,7 @@ Build a private working JSON from the approved profile. Omit `eeo`, `workAuthori
 | --- | --- |
 | A second page, even one line | Remove redundancy, shorten wrapped lines, combine overlapping points and cut lower-value material. Recompile. Never crop, truncate the PDF or hide overflow. |
 | A large blank area at the bottom | Add the strongest unused contribution, then a substantive project or complementary bullet. Evidence of ownership, scale, reliability, teamwork or learning can earn space without matching a JD keyword. Expand terse claims with useful methods or outcomes. |
+| Uneven skill rows or awkward bullets | [Balance short skill rows](#balance-the-skills-section). Charter justifies wrapped bullet lines automatically. Leave final lines natural. Rephrase a bullet if a word hangs alone or spacing becomes distracting. Avoid manual line breaks and padding. |
 | Crowding or artificial padding | Keep the template's type and margins, consistent spacing and natural white space. Never shrink text to force a fit, inflate gaps, repeat skills or manufacture content. |
 | One balanced page | Check that content reaches near the bottom margin, headings stay with entries, dates align and bullets are legible. Verify extracted name, contact details, links, section order, keywords, dates, metrics and special characters against the visible PDF. |
 
@@ -91,15 +101,19 @@ If evidence is too thin, ask for specific missing accomplishments or projects. I
 
 - Recheck the role, employer, posting ID, destination, permissions, duplicate status and selected PDF immediately before submitting. Upload only requested, approved documents. Never attach the Folio folder, JSON, source files or internal notes.
 - In `workAuthorization`, `authorizedInUS` answers U.S. work eligibility and `requiresSponsorshipNowOrInFuture` answers the combined sponsorship question. Both are booleans. Missing means unanswered. Do not infer one from the other or infer specific timing from a combined yes.
-- Use `eeo` only for matching voluntary questions. Honor explicit non-disclosure and leave unanswered questions blank. Never infer answers. Keep work authorization and EEO data out of resumes, tailoring inputs and history notes.
+- Use `eeo` only for matching voluntary questions. Treat `lgbtq`, `sexualOrientation`, `pronouns` and `genderIdentity` as independent answers. Preserve self-described wording. Honor explicit non-disclosure and leave unanswered questions blank. Never infer answers. Keep work authorization and EEO data out of resumes, tailoring inputs and history notes.
 - Pause for missing required answers, uncertain authority, unexpected consents or attestations, suspicious domains, payment requests, SSNs, government IDs, banking details, login challenges or verification codes. Explain the blocker without recording secrets. Let the user handle sensitive steps directly.
 - Report what was submitted, what paused and why, and which history changes are still awaiting synchronization.
 
 ## 8. Record and reconcile applications
 
+**Sync newest first.** Order every batch by the actual event time, using `submittedAt` for submissions and `pausedAt` for pauses. Compare instants with their UTC offsets, including across time zones. Keep original timestamps during catch-up so an older application stays in its correct place. Never substitute the sync time. When a pause resolves, use the confirmed submission time. After merging, verify that the saved history and both status lists run from newest to oldest.
+
 **After an application.** As soon as a submission is confirmed, record it with the actual submission time. A confirmation page, receipt or application portal status can establish submission. Clicking Apply, saving a draft or seeing a timeout does not establish submission.
 
-**When paused.** Save a promising match when user input, approval, a required answer or another blocker prevents completion. Give a short reason, a concrete next step and a factual explanation of the fit. For an uncertain outcome, pause and request verification before retrying. Do not store sensitive answers in the reason. Omit rejected search results and unrelated roles.
+**When paused.** Save a promising match when user input, approval, a required answer or another blocker prevents completion. When known, put a brief, non-sensitive explanation in `reason` for the **Pause reason** column. Leave it blank if unknown. Use `nextStep` and `fit` for optional notes about what to do next and why the role fits. For an uncertain outcome, pause and request verification before retrying. Omit rejected search results and unrelated roles.
+
+**Manual edits.** Respect submissions and permanent dismissals made through Folio. The helper ignores pauses with a dismissed ID. Never recreate one under another ID or apply to a role the user dismissed without fresh instructions. A later confirmed submission can still be recorded under the original ID.
 
 **Offline or delayed updates.** An attached folder may be a snapshot. If you cannot write to the user's live Folio folder, do not report a successful sync. Keep a minimal batch in authorized persistent storage if available, or return a JSON batch to the user. On a user-requested catch-up when the device is online, read the latest local file, reconcile pending events with authorized confirmations and portal records for the requested period, then merge verified events. Preserve the original event times. If a time or status cannot be verified, flag it for review. Never perform new submissions as part of a history sync.
 
@@ -117,7 +131,7 @@ Examples below are fictional. Never import them into a real history.
     "company": "Example",
     "title": "Backend Engineer",
     "url": "https://example.org/jobs/eng-123",
-    "submittedAt": "2026-08-03T10:15:00-07:00"
+    "submittedAt": "2026-08-03T12:15:00-07:00"
   },
   {
     "id": "example-eng-456",
@@ -133,7 +147,7 @@ Examples below are fictional. Never import them into a real history.
 ]
 ```
 
-`company`, `nextStep` and `fit` are optional. Use `nextStep` and `fit` only on paused records. All other fields shown are required for their status. Supply trimmed, nonempty strings. Omit unknown optional fields. Do not add extra fields. To resolve a pause, send a submitted record with the same ID and the confirmed submission time. Omit the pause-specific fields.
+`company` is optional for both statuses. Paused records also allow optional `reason`, `nextStep` and `fit`. Omit `reason` or use `"reason": ""` to leave the column blank. All other fields shown are required for their status. Supply trimmed strings and omit other empty optional fields. Do not add extra fields. To resolve a pause, send a submitted record with the same ID and the confirmed submission time. Omit the pause-specific fields.
 
 ### Write to the local folder
 

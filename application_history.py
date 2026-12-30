@@ -1,14 +1,20 @@
 """Merge confirmed application events into Folio's local history. See AGENTS.md."""
 import argparse
+import hashlib
 import json
 import os
 import re
 import sys
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
 HISTORY = Path(__file__).resolve().with_name("application-history.json")
+
+
+class HistoryConflict(ValueError):
+    """A writer is busy or the user is editing a stale pause."""
 
 
 def event_time(record):
@@ -30,14 +36,15 @@ def validate(record):
     required = {"id", "title", "url", "status"}
     optional = {"company"}
     if record["status"] == "paused":
-        required.update({"pausedAt", "reason"})
-        optional.update({"nextStep", "fit"})
+        required.add("pausedAt")
+        optional.update({"reason", "nextStep", "fit"})
     else:
         required.add("submittedAt")
     if required - record.keys() or record.keys() - required - optional:
         raise ValueError("Missing or unexpected fields. Check the format in AGENTS.md")
-    if not all(isinstance(v, str) and v.strip() and v == v.strip() for v in record.values()):
-        raise ValueError("All supplied fields must be nonempty strings with no outer whitespace")
+    for key, value in record.items():
+        if not isinstance(value, str) or value != value.strip() or (not value and key != "reason"):
+            raise ValueError(f"Provide {key} as a trimmed string. Only reason may be empty.")
     url = record["url"]
     parts = urlsplit(url)
     if (parts.scheme not in ("https", "http") or not parts.hostname
@@ -62,21 +69,78 @@ def read_history():
     return sorted(records, key=event_time, reverse=True)
 
 
+@contextmanager
+def locked_history():
+    lock = HISTORY.with_suffix(".lock")
+    try:
+        lock.touch(exist_ok=False)
+    except FileExistsError as exc:
+        raise HistoryConflict("History is locked. Retry after the other writer finishes.") from exc
+    try:
+        yield read_history()
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def write_json(path, data):
+    temp = path.with_suffix(".tmp")
+    try:
+        temp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def dismissed_ids():
+    try:
+        values = json.loads(HISTORY.with_name("dismissed-pauses.json").read_bytes())
+    except FileNotFoundError:
+        return set()
+    if not isinstance(values, list) or not all(isinstance(v, str) and re.fullmatch("[0-9a-f]{64}", v) for v in values):
+        raise ValueError("Invalid dismissed-pauses.json")
+    return set(values)
+
+
+def fingerprint(record):
+    return hashlib.sha256(record["id"].encode()).hexdigest()
+
+
+def edit_pause(expected, action, submitted_at=None):
+    validate(expected)
+    if expected["status"] != "paused" or action not in ("submit", "dismiss"):
+        raise ValueError("Only paused applications can be edited")
+    with locked_history() as records:
+        if expected not in records:
+            raise HistoryConflict("The paused application changed. Refresh and review it again.")
+        records.remove(expected)
+        if action == "submit":
+            submitted = {k: expected[k] for k in ("id", "title", "company", "url") if k in expected}
+            submitted.update(status="submitted", submittedAt=submitted_at)
+            validate(submitted)
+            if event_time(submitted) > datetime.now(timezone.utc):
+                raise ValueError("Submission time cannot be in the future")
+            records.append(submitted)
+            records.sort(key=event_time, reverse=True)
+        else:
+            # Block replay of a dismissed pause without retaining the job details.
+            dismissed = dismissed_ids()
+            dismissed.add(fingerprint(expected))
+            write_json(HISTORY.with_name("dismissed-pauses.json"), sorted(dismissed))
+        write_json(HISTORY, records)
+        return records
+
+
 def merge(events):
     if not isinstance(events, list):
         events = [events]
     for event in events:
         validate(event)
-    lock = HISTORY.with_suffix(".lock")
-    temp = HISTORY.with_suffix(".tmp")
-    try:
-        lock.touch(exist_ok=False)
-    except FileExistsError as exc:
-        raise ValueError("History is locked. Retry after the other writer finishes.") from exc
-    try:
-        previous = read_history()
+    with locked_history() as previous:
+        dismissed = dismissed_ids()
         records = {r["id"]: r for r in previous}
         for event in events:
+            if event["status"] == "paused" and fingerprint(event) in dismissed:
+                continue
             key = event["id"]
             old = records.get(key)
             if old:
@@ -92,11 +156,8 @@ def merge(events):
             raise ValueError("One URL has multiple IDs. Check for a duplicate before merging.")
         result = sorted(records.values(), key=event_time, reverse=True)
         if result != previous or not HISTORY.exists():
-            temp.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            os.replace(temp, HISTORY)
+            write_json(HISTORY, result)
         return result
-    finally:
-        lock.unlink(missing_ok=True)
 
 
 def main():
